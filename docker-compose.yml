@@ -1,0 +1,68 @@
+# Docker Compose for fb-messenger
+#
+# Usage:
+#   docker compose up -d          # Start all services
+#   docker compose exec app python -m fb_messenger parse   # Run parse
+#   docker compose exec app python -m fb_messenger merge   # Run merge
+#   docker compose exec app python -m fb_messenger sync    # Sync to Neo4j
+#   docker compose exec app python -m fb_messenger status  # Check status
+#
+# NOTE: Chrome CDP extraction (extract command) requires host Chrome.
+#       Run extraction on the host, then use Docker for parse/merge/sync.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fb-messenger-app
+    env_file:
+      - .env
+    environment:
+      - OUTPUT_DIR=/app/output
+      - BACKUP_DIR=/app/messenger_backup
+      - NEO4J_URI=bolt://neo4j:7687
+      - LOG_FORMAT=json
+    volumes:
+      - app-output:/app/output
+      - ./messenger_backup:/app/messenger_backup:ro
+    networks:
+      - app-network
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: fb-messenger-neo4j
+    environment:
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD:-changeme}
+      - NEO4J_PLUGINS=["apoc"]
+    ports:
+      - "7474:7474"   # HTTP browser
+      - "7687:7687"   # Bolt protocol
+    volumes:
+      - neo4j-data:/data
+      - neo4j-logs:/logs
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "neo4j status || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  app-output:
+    driver: local
+  neo4j-data:
+    driver: local
+  neo4j-logs:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge

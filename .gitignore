@@ -1,0 +1,14 @@
+.venv/
+.venv*/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.env
+.DS_Store
+messenger_backup/
+data/
+output/
+*.zip
+.cache/
